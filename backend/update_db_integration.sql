@@ -125,12 +125,12 @@ SELECT
     coalesce(`a`.`total_efectivo`,0) AS `total_efectivo`, 
     coalesce(`a`.`total_ahorro`,0) AS `total_ahorro`, 
     coalesce(`a`.`total_pendiente`,0) AS `total_pendiente`, 
-    coalesce(`pd`.`total_produccion_usd`,0) - coalesce(`a`.`total_adelantos`,0) - coalesce(`a`.`total_efectivo`,0) - coalesce(`a`.`total_ahorro`,0) - coalesce(`a`.`total_pendiente`,0) AS `total_neto_usd`, 
-    (coalesce(`pd`.`total_produccion_usd`,0) - coalesce(`a`.`total_adelantos`,0) - coalesce(`a`.`total_efectivo`,0) - coalesce(`a`.`total_ahorro`,0) - coalesce(`a`.`total_pendiente`,0)) * `p`.`tasa_bcv` AS `total_neto_bs` 
+    coalesce(`pd`.`total_produccion_usd`,0) - coalesce(`pd`.`total_deducciones_productos`,0) - coalesce(`a`.`total_adelantos`,0) - coalesce(`a`.`total_efectivo`,0) - coalesce(`a`.`total_ahorro`,0) - coalesce(`a`.`total_pendiente`,0) AS `total_neto_usd`, 
+    (coalesce(`pd`.`total_produccion_usd`,0) - coalesce(`pd`.`total_deducciones_productos`,0) - coalesce(`a`.`total_adelantos`,0) - coalesce(`a`.`total_efectivo`,0) - coalesce(`a`.`total_ahorro`,0) - coalesce(`a`.`total_pendiente`,0)) * `p`.`tasa_bcv` AS `total_neto_bs` 
 FROM ((((`payroll_periodos` `p` 
     JOIN `payroll_empleados` `e`) 
     JOIN `payroll_tipo_empleado` `te` ON(`e`.`tipo_empleado_id` = `te`.`id`)) 
-    LEFT JOIN (SELECT `periodo_id`, `empleado_id`, SUM(`total_usd`) AS `total_produccion_usd` FROM `payroll_produccion_detalle` GROUP BY `periodo_id`, `empleado_id`) `pd` ON(`pd`.`periodo_id` = `p`.`id` AND `pd`.`empleado_id` = `e`.`id`)) 
+    LEFT JOIN (SELECT pd.`periodo_id`, pd.`empleado_id`, SUM(CASE WHEN pr.`categoria` = 'DEDUCCION' THEN 0 ELSE pd.`total_usd` END) AS `total_produccion_usd`, SUM(CASE WHEN pr.`categoria` = 'DEDUCCION' THEN -pd.`total_usd` ELSE 0 END) AS `total_deducciones_productos` FROM `payroll_produccion_detalle` pd JOIN `payroll_productos` pr ON pr.`id` = pd.`producto_id` GROUP BY pd.`periodo_id`, pd.`empleado_id`) `pd` ON(`pd`.`periodo_id` = `p`.`id` AND `pd`.`empleado_id` = `e`.`id`)) 
     LEFT JOIN (SELECT `periodo_id`, `empleado_id`, SUM(CASE WHEN `tipo` = 'ADELANTO' THEN `monto_usd` ELSE 0 END) AS `total_adelantos`, SUM(CASE WHEN `tipo` = 'EFECTIVO' THEN `monto_usd` ELSE 0 END) AS `total_efectivo`, SUM(CASE WHEN `tipo` = 'AHORRO' THEN `monto_usd` ELSE 0 END) AS `total_ahorro`, SUM(CASE WHEN `tipo` = 'PENDIENTE' THEN `monto_usd` ELSE 0 END) AS `total_pendiente` FROM `payroll_adelantos` GROUP BY `periodo_id`, `empleado_id`) `a` ON(`a`.`periodo_id` = `p`.`id` AND `a`.`empleado_id` = `e`.`id`)) 
 WHERE `e`.`activo` = 1 
 GROUP BY `p`.`id`, `e`.`id`;

@@ -265,7 +265,7 @@ router.get('/production/:periodId/:employeeId', async (req, res) => {
     const { periodId, employeeId } = req.params;
     try {
         const [rows] = await db.query(`
-            SELECT pd.*, p.ref, p.descripcion 
+            SELECT pd.*, p.ref, p.descripcion, p.categoria
             FROM payroll_produccion_detalle pd
             JOIN payroll_productos p ON pd.producto_id = p.id
             WHERE pd.periodo_id = ? AND pd.empleado_id = ?
@@ -382,11 +382,13 @@ router.get('/summary/:periodId', async (req, res) => {
                 e.id as empleado_id,
                 CONCAT(e.nombre, ' ', e.apellido) as empleado_nombre,
                 te.nombre as tipo_empleado,
-                COALESCE(SUM(pd.total_usd), 0) as total_produccion_usd
+                COALESCE(SUM(CASE WHEN pr.categoria = 'DEDUCCION' THEN 0 ELSE pd.total_usd END), 0) as total_produccion_usd,
+                COALESCE(SUM(CASE WHEN pr.categoria = 'DEDUCCION' THEN -pd.total_usd ELSE 0 END), 0) as total_deducciones_productos
             FROM payroll_periodos p
             CROSS JOIN payroll_empleados e
             JOIN payroll_tipo_empleado te ON e.tipo_empleado_id = te.id
             LEFT JOIN payroll_produccion_detalle pd ON pd.periodo_id = p.id AND pd.empleado_id = e.id
+            LEFT JOIN payroll_productos pr ON pr.id = pd.producto_id
             WHERE p.id = ? AND e.activo = 1
             GROUP BY p.id, p.nombre, p.tasa_bcv, e.id, e.nombre, e.apellido, te.nombre
         `, [periodId]);
@@ -396,6 +398,15 @@ router.get('/summary/:periodId', async (req, res) => {
             FROM payroll_adelantos
             WHERE periodo_id = ?
             ORDER BY empleado_id, fecha, id
+        `, [periodId]);
+
+        const [productDeductionRows] = await db.query(`
+            SELECT pd.id, pd.empleado_id, pd.cantidad, pd.precio_usd, pd.total_usd, pd.created_at,
+                   pr.ref, pr.descripcion
+            FROM payroll_produccion_detalle pd
+            JOIN payroll_productos pr ON pr.id = pd.producto_id
+            WHERE pd.periodo_id = ? AND pr.categoria = 'DEDUCCION'
+            ORDER BY pd.empleado_id, pd.created_at, pd.id
         `, [periodId]);
 
         const deductionsByEmployee = new Map();
@@ -412,9 +423,23 @@ router.get('/summary/:periodId', async (req, res) => {
             deductionsByEmployee.set(employeeId, list);
         }
 
+        for (const row of productDeductionRows) {
+            const employeeId = Number(row.empleado_id);
+            const list = deductionsByEmployee.get(employeeId) || [];
+            const descripcion = String(row.descripcion || '').trim();
+            list.push({
+                id: `producto-${row.id}`,
+                tipo: 'PRODUCTO',
+                monto_usd: Math.abs(Number(row.total_usd) || 0),
+                fecha: row.created_at,
+                nota: `${descripcion}${row.ref ? ` (${row.ref})` : ''} x ${(Number(row.cantidad) || 0).toFixed(2)}`
+            });
+            deductionsByEmployee.set(employeeId, list);
+        }
+
         const data = rows.map(r => {
             const deducciones = deductionsByEmployee.get(Number(r.empleado_id)) || [];
-            const totalsByType = { ADELANTO: 0, EFECTIVO: 0, AHORRO: 0, PENDIENTE: 0 };
+            const totalsByType = { ADELANTO: 0, EFECTIVO: 0, AHORRO: 0, PENDIENTE: 0, PRODUCTO: 0 };
             for (const deduccion of deducciones) {
                 const tipo = String(deduccion.tipo || '').toUpperCase();
                 if (totalsByType[tipo] !== undefined) {
@@ -422,7 +447,7 @@ router.get('/summary/:periodId', async (req, res) => {
                 }
             }
 
-            const totalDeducciones = totalsByType.ADELANTO + totalsByType.EFECTIVO + totalsByType.AHORRO + totalsByType.PENDIENTE;
+            const totalDeducciones = totalsByType.ADELANTO + totalsByType.EFECTIVO + totalsByType.AHORRO + totalsByType.PENDIENTE + totalsByType.PRODUCTO;
             const produccionUsd = Number(r.total_produccion_usd) || 0;
             const tasa = Number(r.tasa_bcv) || 0;
             const netoUsd = produccionUsd - totalDeducciones;
@@ -435,6 +460,7 @@ router.get('/summary/:periodId', async (req, res) => {
                 total_efectivo: totalsByType.EFECTIVO,
                 total_ahorro: totalsByType.AHORRO,
                 total_pendiente: totalsByType.PENDIENTE,
+                total_deducciones_productos: totalsByType.PRODUCTO,
                 total_deducciones: totalDeducciones,
                 deducciones,
                 neto_usd: netoUsd,

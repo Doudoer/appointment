@@ -22,7 +22,8 @@ const deductionTypeLabel = (tipo) => {
         ADELANTO: 'Adelanto',
         EFECTIVO: 'Efectivo',
         AHORRO: 'Ahorro',
-        PENDIENTE: 'Pendiente'
+        PENDIENTE: 'Pendiente',
+        PRODUCTO: 'Producto'
     };
     return labels[String(tipo || '').toUpperCase()] || String(tipo || '—');
 };
@@ -132,6 +133,7 @@ const PayrollSummary = () => {
             const adelantosUsd = Number(r.total_adelantos || 0);
             const efectivoUsd = Number(r.total_efectivo || 0);
             const ahorroPendienteUsd = Number(r.total_ahorro || 0) + Number(r.total_pendiente || 0);
+            const productosUsd = Number(r.total_deducciones_productos || 0);
             const totalDeduccionesUsd = Number(r.total_deducciones ?? (adelantosUsd + efectivoUsd + ahorroPendienteUsd));
             const netoUsd = Number(r.neto_usd || 0);
             const netoBs = Number(r.neto_bs || 0) || netoUsd * tasa;
@@ -143,6 +145,7 @@ const PayrollSummary = () => {
                     <td class="right">${format(adelantosUsd)}</td>
                     <td class="right">${format(efectivoUsd)}</td>
                     <td class="right">${format(ahorroPendienteUsd)}</td>
+                    <td class="right">${format(productosUsd)}</td>
                     <td class="right bold">${format(totalDeduccionesUsd)}</td>
                     <td class="right">${format(netoUsd)}</td>
                     <td class="right bold">${format(netoBs)}</td>
@@ -224,15 +227,16 @@ const PayrollSummary = () => {
                 <div class="rate">Tasa BCV: ${format(tasa)}</div>
                 <table>
                     <colgroup>
-                        <col style="width:17%" />
+                        <col style="width:15%" />
+                        <col style="width:9%" />
+                        <col style="width:11%" />
+                        <col style="width:8%" />
+                        <col style="width:8%" />
+                        <col style="width:9%" />
+                        <col style="width:8%" />
+                        <col style="width:10%" />
                         <col style="width:10%" />
                         <col style="width:12%" />
-                        <col style="width:9%" />
-                        <col style="width:9%" />
-                        <col style="width:10%" />
-                        <col style="width:11%" />
-                        <col style="width:9%" />
-                        <col style="width:13%" />
                     </colgroup>
                     <thead>
                         <tr>
@@ -242,13 +246,14 @@ const PayrollSummary = () => {
                             <th class="right">Adelantos ($)</th>
                             <th class="right">Efectivo ($)</th>
                             <th class="right">Ahorro/Pend. ($)</th>
+                            <th class="right">Productos ($)</th>
                             <th class="right">Total Deducciones ($)</th>
                             <th class="right">Neto ($)</th>
                             <th class="right">Neto (Bs)</th>
                         </tr>
                     </thead>
                     <tbody>
-                        ${rowsHtml || '<tr><td colspan="9" class="empty">No hay datos para este período.</td></tr>'}
+                        ${rowsHtml || '<tr><td colspan="10" class="empty">No hay datos para este período.</td></tr>'}
                     </tbody>
                     <tfoot>
                         <tr>
@@ -258,6 +263,7 @@ const PayrollSummary = () => {
                             <td class="right">${format(totals.adelantos)}</td>
                             <td class="right">${format(totals.efectivo)}</td>
                             <td class="right">${format(totals.ahorroPendiente)}</td>
+                            <td class="right">${format(totals.productos)}</td>
                             <td class="right">${format(totals.deducciones)}</td>
                             <td class="right">${format(totals.neto)}</td>
                             <td class="right">${format(totals.neto * tasa)}</td>
@@ -267,7 +273,7 @@ const PayrollSummary = () => {
 
                 <div class="deductions-section">
                     <h2>Detalle de Deducciones por Empleado</h2>
-                    <p class="hint">Movimientos registrados en el período. Los montos en Bs se calculan con la tasa BCV indicada.</p>
+                    <p class="hint">Adelantos, efectivo, ahorro y productos descontados en el período. Los montos en Bs se calculan con la tasa BCV indicada.</p>
                     <table>
                         <colgroup>
                             <col style="width:16%" />
@@ -352,21 +358,24 @@ const PayrollSummary = () => {
         const adelantos = Number(row.total_adelantos || 0);
         const efectivo = Number(row.total_efectivo || 0);
         const ahorroPendiente = Number(row.total_ahorro || 0) + Number(row.total_pendiente || 0);
+        const productos = Number(row.total_deducciones_productos || 0);
         const deducciones = Number(row.total_deducciones ?? (adelantos + efectivo + ahorroPendiente));
         return {
             produccion: acc.produccion + Number(row.total_produccion_usd || 0),
             adelantos: acc.adelantos + adelantos,
             efectivo: acc.efectivo + efectivo,
             ahorroPendiente: acc.ahorroPendiente + ahorroPendiente,
+            productos: acc.productos + productos,
             deducciones: acc.deducciones + deducciones,
             neto: acc.neto + Number(row.neto_usd || 0)
         };
-    }, { produccion: 0, adelantos: 0, efectivo: 0, ahorroPendiente: 0, deducciones: 0, neto: 0 });
+    }, { produccion: 0, adelantos: 0, efectivo: 0, ahorroPendiente: 0, productos: 0, deducciones: 0, neto: 0 });
 
     const selectedPeriodData = periods.find(p => p.id === Number(selectedPeriod));
     const tasa = selectedPeriodData ? Number(selectedPeriodData.tasa_bcv) : 0;
     const viewingDeductions = viewingReceipt?.deducciones || [];
     const viewingDeductionsTotal = viewingDeductions.reduce((sum, d) => sum + (Number(d.monto_usd) || 0), 0);
+    const productionDetails = receiptDetails.filter(d => String(d.categoria || '').toUpperCase() !== 'DEDUCCION');
 
     return (
     <div className="p-8 max-w-7xl mx-auto space-y-6 text-white font-sans payroll-print-root">
@@ -431,6 +440,7 @@ const PayrollSummary = () => {
                                 <th className="px-6 py-4 text-right">Producción BS</th>
                                 <th className="px-6 py-4 text-right text-red-400">Adelantos</th>
                                 <th className="px-6 py-4 text-right text-orange-400">Efectivo</th>
+                                <th className="px-6 py-4 text-right text-rose-200">Productos</th>
                                 <th className="px-6 py-4 text-right text-rose-300">Deducciones</th>
                                 <th className="px-6 py-4 text-right font-bold text-blue-400">Neto USD</th>
                                 <th className="px-6 py-4 text-right text-green-400">Neto BS</th>
@@ -439,9 +449,9 @@ const PayrollSummary = () => {
                         </thead>
                         <tbody className="divide-y divide-slate-800 font-mono">
                             {loading ? (
-                                <tr><td colSpan="10" className="text-center py-10 text-slate-500">Procesando datos de nómina...</td></tr>
+                                <tr><td colSpan="11" className="text-center py-10 text-slate-500">Procesando datos de nómina...</td></tr>
                             ) : summary.length === 0 ? (
-                                <tr><td colSpan="10" className="text-center py-10 text-slate-600 italic">No hay datos para este período.</td></tr>
+                                <tr><td colSpan="11" className="text-center py-10 text-slate-600 italic">No hay datos para este período.</td></tr>
                             ) : (
                                 summary.map((r) => (
                                     <tr key={r.empleado_id} className="hover:bg-slate-800/30 transition-colors">
@@ -453,6 +463,7 @@ const PayrollSummary = () => {
                                         <td className="px-6 py-4 text-right font-mono text-slate-400">{(r.total_produccion_bs || 0).toLocaleString()}</td>
                                         <td className="px-6 py-4 text-right text-red-400 font-bold">{Number(r.total_adelantos).toFixed(2)}</td>
                                         <td className="px-6 py-4 text-right text-orange-400 font-bold">{Number(r.total_efectivo).toFixed(2)}</td>
+                                        <td className="px-6 py-4 text-right text-rose-200 font-bold">{Number(r.total_deducciones_productos ?? 0).toFixed(2)}</td>
                                         <td className="px-6 py-4 text-right text-rose-300 font-bold">{Number(r.total_deducciones ?? 0).toFixed(2)}</td>
                                         <td className="px-6 py-4 text-right font-bold text-blue-400 bg-blue-500/5">{Number(r.neto_usd).toFixed(2)}</td>
                                         <td className="px-6 py-4 text-right text-green-400 font-bold">{(r.neto_bs || 0).toLocaleString()}</td>
@@ -519,7 +530,7 @@ const PayrollSummary = () => {
                                         </tr>
                                     </thead>
                                     <tbody className="divide-y divide-[#eee]">
-                                        {receiptDetails.map(d => (
+                                        {productionDetails.map(d => (
                                             <tr key={d.id}>
                                                 <td className="py-2 px-3 text-black">{d.descripcion} <span className="text-[#666]">({d.ref})</span></td>
                                                 <td className="py-2 px-3 text-right font-mono text-black">{Number(d.cantidad).toFixed(2)}</td>
@@ -527,7 +538,7 @@ const PayrollSummary = () => {
                                                 <td className="py-2 px-3 text-right font-bold text-black">${Number(d.total_usd).toFixed(2)}</td>
                                             </tr>
                                         ))}
-                                        {receiptDetails.length === 0 && (
+                                        {productionDetails.length === 0 && (
                                             <tr><td colSpan="4" className="py-4 text-center text-[#666] italic">No hay registros de producción clasificada individualmente.</td></tr>
                                         )}
                                     </tbody>

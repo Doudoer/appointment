@@ -374,45 +374,73 @@ router.delete('/advances/:id', async (req, res) => {
 router.get('/summary/:periodId', async (req, res) => {
     const { periodId } = req.params;
     try {
-        // We use the view created in the migration script, but prefixed
         const [rows] = await db.query(`
-            SELECT 
+            SELECT
                 p.id as periodo_id,
                 p.nombre as periodo_nombre,
                 p.tasa_bcv,
                 e.id as empleado_id,
                 CONCAT(e.nombre, ' ', e.apellido) as empleado_nombre,
                 te.nombre as tipo_empleado,
-                COALESCE(SUM(pd.total_usd), 0) as total_produccion_usd,
-                COALESCE(a.total_adelantos, 0) as total_adelantos,
-                COALESCE(a.total_efectivo, 0) as total_efectivo,
-                COALESCE(a.total_ahorro, 0) as total_ahorro
+                COALESCE(SUM(pd.total_usd), 0) as total_produccion_usd
             FROM payroll_periodos p
             CROSS JOIN payroll_empleados e
             JOIN payroll_tipo_empleado te ON e.tipo_empleado_id = te.id
             LEFT JOIN payroll_produccion_detalle pd ON pd.periodo_id = p.id AND pd.empleado_id = e.id
-            LEFT JOIN (
-                SELECT 
-                    periodo_id, 
-                    empleado_id,
-                    SUM(CASE WHEN tipo = 'ADELANTO' THEN monto_usd ELSE 0 END) as total_adelantos,
-                    SUM(CASE WHEN tipo = 'EFECTIVO' THEN monto_usd ELSE 0 END) as total_efectivo,
-                    SUM(CASE WHEN tipo = 'AHORRO' THEN monto_usd ELSE 0 END) as total_ahorro
-                FROM payroll_adelantos
-                GROUP BY periodo_id, empleado_id
-            ) a ON a.periodo_id = p.id AND a.empleado_id = e.id
             WHERE p.id = ? AND e.activo = 1
-            GROUP BY e.id
+            GROUP BY p.id, p.nombre, p.tasa_bcv, e.id, e.nombre, e.apellido, te.nombre
         `, [periodId]);
 
-        // Final calculations in JS for precision or supplementary logic
+        const [deductionRows] = await db.query(`
+            SELECT id, empleado_id, tipo, monto_usd, fecha, nota
+            FROM payroll_adelantos
+            WHERE periodo_id = ?
+            ORDER BY empleado_id, fecha, id
+        `, [periodId]);
+
+        const deductionsByEmployee = new Map();
+        for (const row of deductionRows) {
+            const employeeId = Number(row.empleado_id);
+            const list = deductionsByEmployee.get(employeeId) || [];
+            list.push({
+                id: row.id,
+                tipo: row.tipo,
+                monto_usd: Number(row.monto_usd) || 0,
+                fecha: row.fecha,
+                nota: row.nota || ''
+            });
+            deductionsByEmployee.set(employeeId, list);
+        }
+
         const data = rows.map(r => {
-            const neto_usd = Number(r.total_produccion_usd) - Number(r.total_adelantos) - Number(r.total_efectivo) - Number(r.total_ahorro);
+            const deducciones = deductionsByEmployee.get(Number(r.empleado_id)) || [];
+            const totalsByType = { ADELANTO: 0, EFECTIVO: 0, AHORRO: 0, PENDIENTE: 0 };
+            for (const deduccion of deducciones) {
+                const tipo = String(deduccion.tipo || '').toUpperCase();
+                if (totalsByType[tipo] !== undefined) {
+                    totalsByType[tipo] += deduccion.monto_usd;
+                }
+            }
+
+            const totalDeducciones = totalsByType.ADELANTO + totalsByType.EFECTIVO + totalsByType.AHORRO + totalsByType.PENDIENTE;
+            const produccionUsd = Number(r.total_produccion_usd) || 0;
+            const tasa = Number(r.tasa_bcv) || 0;
+            const netoUsd = produccionUsd - totalDeducciones;
+
             return {
                 ...r,
-                neto_usd,
-                total_bs: Number(r.total_produccion_usd) * Number(r.tasa_bcv),
-                neto_bs: neto_usd * Number(r.tasa_bcv)
+                total_produccion_usd: produccionUsd,
+                total_produccion_bs: produccionUsd * tasa,
+                total_adelantos: totalsByType.ADELANTO,
+                total_efectivo: totalsByType.EFECTIVO,
+                total_ahorro: totalsByType.AHORRO,
+                total_pendiente: totalsByType.PENDIENTE,
+                total_deducciones: totalDeducciones,
+                deducciones,
+                neto_usd: netoUsd,
+                total_pagar_usd: netoUsd,
+                total_bs: produccionUsd * tasa,
+                neto_bs: netoUsd * tasa
             };
         });
 

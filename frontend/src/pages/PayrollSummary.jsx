@@ -3,6 +3,30 @@ import { createPortal } from 'react-dom';
 import { ReceiptText, Calendar, DollarSign, Wallet, FileText, Printer, Search, Plus, Trash2, X, Download, Save, TrendingUp } from 'lucide-react';
 import { apiFetch, authHeaders, authJsonHeaders } from '../lib/api';
 
+const escapeHtml = (value) => String(value ?? '').replace(/[&<>"']/g, (char) => ({
+    '&': '&amp;',
+    '<': '&lt;',
+    '>': '&gt;',
+    '"': '&quot;',
+    "'": '&#39;'
+}[char]));
+
+const formatReportDate = (value) => {
+    const raw = String(value ?? '').slice(0, 10);
+    const match = raw.match(/^(\d{4})-(\d{2})-(\d{2})$/);
+    return match ? `${match[3]}/${match[2]}/${match[1]}` : '—';
+};
+
+const deductionTypeLabel = (tipo) => {
+    const labels = {
+        ADELANTO: 'Adelanto',
+        EFECTIVO: 'Efectivo',
+        AHORRO: 'Ahorro',
+        PENDIENTE: 'Pendiente'
+    };
+    return labels[String(tipo || '').toUpperCase()] || String(tipo || '—');
+};
+
 const PayrollSummary = () => {
     const [periods, setPeriods] = useState([]);
     const [selectedPeriod, setSelectedPeriod] = useState('');
@@ -107,20 +131,58 @@ const PayrollSummary = () => {
             const produccionBs = Number(r.total_produccion_bs || 0) || produccionUsd * tasa;
             const adelantosUsd = Number(r.total_adelantos || 0);
             const efectivoUsd = Number(r.total_efectivo || 0);
+            const ahorroPendienteUsd = Number(r.total_ahorro || 0) + Number(r.total_pendiente || 0);
+            const totalDeduccionesUsd = Number(r.total_deducciones ?? (adelantosUsd + efectivoUsd + ahorroPendienteUsd));
             const netoUsd = Number(r.neto_usd || 0);
             const netoBs = Number(r.neto_bs || 0) || netoUsd * tasa;
             return `
                 <tr>
-                    <td>${r.empleado_nombre || ''}</td>
+                    <td>${escapeHtml(r.empleado_nombre)}</td>
                     <td class="right">${format(produccionUsd)}</td>
                     <td class="right">${format(produccionBs)}</td>
                     <td class="right">${format(adelantosUsd)}</td>
                     <td class="right">${format(efectivoUsd)}</td>
+                    <td class="right">${format(ahorroPendienteUsd)}</td>
+                    <td class="right bold">${format(totalDeduccionesUsd)}</td>
                     <td class="right">${format(netoUsd)}</td>
                     <td class="right bold">${format(netoBs)}</td>
                 </tr>
             `;
         }).join('');
+
+        let detailRowsHtml = '';
+        let detailTotalUsd = 0;
+        for (const r of summary) {
+            const movimientos = r.deducciones || [];
+            if (movimientos.length === 0) continue;
+
+            const subtotal = movimientos.reduce((sum, d) => sum + (Number(d.monto_usd) || 0), 0);
+            detailTotalUsd += subtotal;
+
+            movimientos.forEach((d, index) => {
+                const montoUsd = Number(d.monto_usd) || 0;
+                const cells = `
+                    <td>${formatReportDate(d.fecha)}</td>
+                    <td>${escapeHtml(deductionTypeLabel(d.tipo))}</td>
+                    <td class="note">${d.nota ? escapeHtml(d.nota) : '—'}</td>
+                    <td class="right">${format(montoUsd)}</td>
+                    <td class="right">${format(montoUsd * tasa)}</td>
+                `;
+                if (index === 0) {
+                    detailRowsHtml += `<tr><td class="employee-cell" rowspan="${movimientos.length + 1}">${escapeHtml(r.empleado_nombre)}</td>${cells}</tr>`;
+                } else {
+                    detailRowsHtml += `<tr>${cells}</tr>`;
+                }
+            });
+
+            detailRowsHtml += `
+                <tr class="subtotal">
+                    <td class="right" colspan="4">Subtotal ${escapeHtml(r.empleado_nombre)}</td>
+                    <td class="right">${format(subtotal)}</td>
+                    <td class="right">${format(subtotal * tasa)}</td>
+                </tr>
+            `;
+        }
 
         const periodLabel = periodInfo ? `${periodInfo.nombre} (${periodInfo.fecha_inicio} - ${periodInfo.fecha_fin})` : 'Período';
 
@@ -132,37 +194,61 @@ const PayrollSummary = () => {
                 <meta name="viewport" content="width=device-width, initial-scale=1" />
                 <title>Recibo total nómina</title>
                 <style>
-                    body { font-family: Arial, sans-serif; margin: 24px; color: #000; }
+                    @page { size: A4 landscape; margin: 8mm; }
+                    * { box-sizing: border-box; }
+                    body { font-family: Arial, sans-serif; margin: 0; color: #000; }
                     h1 { font-size: 20px; margin: 0 0 4px; text-transform: uppercase; }
+                    h2 { font-size: 14px; margin: 0 0 6px; text-transform: uppercase; }
                     .meta { font-size: 11px; font-weight: bold; text-transform: uppercase; }
-                    .rate { margin: 12px 0; font-size: 12px; font-weight: bold; text-transform: uppercase; }
-                    table { width: 100%; border-collapse: collapse; font-size: 11px; }
-                    th, td { border: 1px solid #000; padding: 6px; }
-                    th { background: #f1f1f1; text-transform: uppercase; }
-                    .right { text-align: right; }
+                    .rate { margin: 10px 0; font-size: 12px; font-weight: bold; text-transform: uppercase; }
+                    .hint { font-size: 9px; color: #444; margin: 0 0 10px; }
+                    table { width: 100%; border-collapse: collapse; font-size: 10px; table-layout: fixed; }
+                    th, td { border: 1px solid #000; padding: 4px 5px; vertical-align: top; }
+                    th { background: #f1f1f1; text-transform: uppercase; font-size: 9px; }
+                    thead { display: table-header-group; }
+                    tr { break-inside: avoid; page-break-inside: avoid; }
+                    .right { text-align: right; white-space: nowrap; }
                     .bold { font-weight: 700; }
+                    .note { word-break: break-word; }
+                    .employee-cell { font-weight: 700; vertical-align: top; }
+                    .subtotal td { font-weight: 700; background: #f7f7f7; }
+                    .deductions-section { margin-top: 18px; break-before: page; page-break-before: always; }
+                    .empty { text-align: center; font-style: italic; }
                     tfoot td { font-weight: 700; }
                     @media print { body { margin: 0; } }
                 </style>
             </head>
             <body>
                 <h1>Recibo Total de Nómina</h1>
-                <div class="meta">${periodLabel}</div>
+                <div class="meta">${escapeHtml(periodLabel)}</div>
                 <div class="rate">Tasa BCV: ${format(tasa)}</div>
                 <table>
+                    <colgroup>
+                        <col style="width:17%" />
+                        <col style="width:10%" />
+                        <col style="width:12%" />
+                        <col style="width:9%" />
+                        <col style="width:9%" />
+                        <col style="width:10%" />
+                        <col style="width:11%" />
+                        <col style="width:9%" />
+                        <col style="width:13%" />
+                    </colgroup>
                     <thead>
                         <tr>
-                            <th>Nombre</th>
-                            <th class="right">Total Producción ($)</th>
-                            <th class="right">Total (Bs)</th>
+                            <th>Empleado</th>
+                            <th class="right">Producción ($)</th>
+                            <th class="right">Producción (Bs)</th>
                             <th class="right">Adelantos ($)</th>
                             <th class="right">Efectivo ($)</th>
-                            <th class="right">Total c/Deducciones ($)</th>
-                            <th class="right">Total a Pagar (Bs)</th>
+                            <th class="right">Ahorro/Pend. ($)</th>
+                            <th class="right">Total Deducciones ($)</th>
+                            <th class="right">Neto ($)</th>
+                            <th class="right">Neto (Bs)</th>
                         </tr>
                     </thead>
                     <tbody>
-                        ${rowsHtml || '<tr><td colspan="7" style="text-align:center;">No hay datos para este período.</td></tr>'}
+                        ${rowsHtml || '<tr><td colspan="9" class="empty">No hay datos para este período.</td></tr>'}
                     </tbody>
                     <tfoot>
                         <tr>
@@ -171,11 +257,49 @@ const PayrollSummary = () => {
                             <td class="right">${format(totals.produccion * tasa)}</td>
                             <td class="right">${format(totals.adelantos)}</td>
                             <td class="right">${format(totals.efectivo)}</td>
+                            <td class="right">${format(totals.ahorroPendiente)}</td>
+                            <td class="right">${format(totals.deducciones)}</td>
                             <td class="right">${format(totals.neto)}</td>
                             <td class="right">${format(totals.neto * tasa)}</td>
                         </tr>
                     </tfoot>
                 </table>
+
+                <div class="deductions-section">
+                    <h2>Detalle de Deducciones por Empleado</h2>
+                    <p class="hint">Movimientos registrados en el período. Los montos en Bs se calculan con la tasa BCV indicada.</p>
+                    <table>
+                        <colgroup>
+                            <col style="width:16%" />
+                            <col style="width:9%" />
+                            <col style="width:11%" />
+                            <col style="width:36%" />
+                            <col style="width:12%" />
+                            <col style="width:16%" />
+                        </colgroup>
+                        <thead>
+                            <tr>
+                                <th>Empleado</th>
+                                <th>Fecha</th>
+                                <th>Tipo</th>
+                                <th>Nota</th>
+                                <th class="right">Monto ($)</th>
+                                <th class="right">Monto (Bs)</th>
+                            </tr>
+                        </thead>
+                        <tbody>
+                            ${detailRowsHtml || '<tr><td colspan="6" class="empty">Sin deducciones registradas en este período.</td></tr>'}
+                        </tbody>
+                        ${detailRowsHtml ? `
+                        <tfoot>
+                            <tr>
+                                <td class="right" colspan="4">Total deducciones</td>
+                                <td class="right">${format(detailTotalUsd)}</td>
+                                <td class="right">${format(detailTotalUsd * tasa)}</td>
+                            </tr>
+                        </tfoot>` : ''}
+                    </table>
+                </div>
             </body>
             </html>
         `;
@@ -224,15 +348,25 @@ const PayrollSummary = () => {
         </div>
     );
 
-    const totals = summary.reduce((acc, row) => ({
-        produccion: acc.produccion + Number(row.total_produccion_usd || 0),
-        adelantos: acc.adelantos + Number(row.total_adelantos || 0),
-        efectivo: acc.efectivo + Number(row.total_efectivo || 0),
-        neto: acc.neto + Number(row.neto_usd || 0) // Changed from total_neto_usd to neto_usd
-    }), { produccion: 0, adelantos: 0, efectivo: 0, neto: 0 });
+    const totals = summary.reduce((acc, row) => {
+        const adelantos = Number(row.total_adelantos || 0);
+        const efectivo = Number(row.total_efectivo || 0);
+        const ahorroPendiente = Number(row.total_ahorro || 0) + Number(row.total_pendiente || 0);
+        const deducciones = Number(row.total_deducciones ?? (adelantos + efectivo + ahorroPendiente));
+        return {
+            produccion: acc.produccion + Number(row.total_produccion_usd || 0),
+            adelantos: acc.adelantos + adelantos,
+            efectivo: acc.efectivo + efectivo,
+            ahorroPendiente: acc.ahorroPendiente + ahorroPendiente,
+            deducciones: acc.deducciones + deducciones,
+            neto: acc.neto + Number(row.neto_usd || 0)
+        };
+    }, { produccion: 0, adelantos: 0, efectivo: 0, ahorroPendiente: 0, deducciones: 0, neto: 0 });
 
     const selectedPeriodData = periods.find(p => p.id === Number(selectedPeriod));
     const tasa = selectedPeriodData ? Number(selectedPeriodData.tasa_bcv) : 0;
+    const viewingDeductions = viewingReceipt?.deducciones || [];
+    const viewingDeductionsTotal = viewingDeductions.reduce((sum, d) => sum + (Number(d.monto_usd) || 0), 0);
 
     return (
     <div className="p-8 max-w-7xl mx-auto space-y-6 text-white font-sans payroll-print-root">
@@ -263,7 +397,7 @@ const PayrollSummary = () => {
                     <button onClick={downloadTotalReceiptHtml} className="mt-5 bg-slate-800 border border-slate-700 text-white font-bold py-2.5 px-4 rounded-lg hover:bg-slate-700 transition-colors">
                         Descargar HTML
                     </button>
-                    <button onClick={handlePrint} className="mt-5 p-2.5 bg-slate-800 border border-slate-700 text-white rounded-lg hover:bg-slate-700 transition-colors">
+                    <button onClick={openTotalReceiptPreview} title="Imprimir recibo total" className="mt-5 p-2.5 bg-slate-800 border border-slate-700 text-white rounded-lg hover:bg-slate-700 transition-colors">
                         <Printer size={20} />
                     </button>
                 </div>
@@ -282,75 +416,6 @@ const PayrollSummary = () => {
                 </div>
             </div>
 
-            {/* Print-only total receipt */}
-            <div className="hidden print:block bg-white text-black p-6 border border-black rounded-none">
-                <div className="flex justify-between items-start mb-4">
-                    <div>
-                        <h2 className="text-xl font-black uppercase">Recibo Total de Nómina</h2>
-                        <p className="text-[10px] font-bold uppercase">Sistema de Nómina de Confección</p>
-                    </div>
-                    <div className="text-right">
-                        <p className="text-[11px] font-black border border-black px-2 py-0.5 inline-block">{periodInfo?.nombre || 'Período'}</p>
-                        <p className="text-[10px] mt-1 uppercase font-bold">{periodInfo?.fecha_inicio} - {periodInfo?.fecha_fin}</p>
-                    </div>
-                </div>
-
-                <div className="text-[11px] font-bold uppercase mb-2">Tasa BCV: {tasa.toFixed(2)}</div>
-
-                <table className="w-full text-[10px] border border-black">
-                    <thead className="bg-gray-100 uppercase font-bold">
-                        <tr>
-                            <th className="p-2 border border-black">Nombre</th>
-                            <th className="p-2 border border-black text-right">Total Producción ($)</th>
-                            <th className="p-2 border border-black text-right">Total (Bs)</th>
-                            <th className="p-2 border border-black text-right">Adelantos ($)</th>
-                            <th className="p-2 border border-black text-right">Efectivo ($)</th>
-                            <th className="p-2 border border-black text-right">Total c/Deducciones ($)</th>
-                            <th className="p-2 border border-black text-right">Total a Pagar (Bs)</th>
-                        </tr>
-                    </thead>
-                    <tbody>
-                        {summary.map((r) => {
-                            const produccionUsd = Number(r.total_produccion_usd || 0);
-                            const produccionBs = Number(r.total_produccion_bs || 0) || produccionUsd * tasa;
-                            const adelantosUsd = Number(r.total_adelantos || 0);
-                            const efectivoUsd = Number(r.total_efectivo || 0);
-                            const netoUsd = Number(r.neto_usd || 0);
-                            const netoBs = Number(r.neto_bs || 0) || netoUsd * tasa;
-                            return (
-                                <tr key={r.empleado_id}>
-                                    <td className="p-2 border border-black">{r.empleado_nombre}</td>
-                                    <td className="p-2 border border-black text-right">{produccionUsd.toFixed(2)}</td>
-                                    <td className="p-2 border border-black text-right">{produccionBs.toFixed(2)}</td>
-                                    <td className="p-2 border border-black text-right">{adelantosUsd.toFixed(2)}</td>
-                                    <td className="p-2 border border-black text-right">{efectivoUsd.toFixed(2)}</td>
-                                    <td className="p-2 border border-black text-right">{netoUsd.toFixed(2)}</td>
-                                    <td className="p-2 border border-black text-right font-bold">{netoBs.toFixed(2)}</td>
-                                </tr>
-                            );
-                        })}
-                        {summary.length === 0 && (
-                            <tr>
-                                <td colSpan="7" className="p-4 text-center border border-black">No hay datos para este período.</td>
-                            </tr>
-                        )}
-                    </tbody>
-                    {summary.length > 0 && (
-                        <tfoot className="font-bold">
-                            <tr>
-                                <td className="p-2 border border-black text-right" colSpan="1">Totales</td>
-                                <td className="p-2 border border-black text-right">{totals.produccion.toFixed(2)}</td>
-                                <td className="p-2 border border-black text-right">{(totals.produccion * tasa).toFixed(2)}</td>
-                                <td className="p-2 border border-black text-right">{totals.adelantos.toFixed(2)}</td>
-                                <td className="p-2 border border-black text-right">{totals.efectivo.toFixed(2)}</td>
-                                <td className="p-2 border border-black text-right">{totals.neto.toFixed(2)}</td>
-                                <td className="p-2 border border-black text-right">{(totals.neto * tasa).toFixed(2)}</td>
-                            </tr>
-                        </tfoot>
-                    )}
-                </table>
-            </div>
-
             {/* Main Table (hidden during print when viewing individual receipt) */}
             <div className={`bg-slate-900/50 border border-slate-800 rounded-xl overflow-hidden ${viewingReceipt ? 'print:hidden' : ''} print:hidden`}>
                 <div className="p-4 bg-slate-800/50 border-b border-slate-800 text-white font-bold">
@@ -366,6 +431,7 @@ const PayrollSummary = () => {
                                 <th className="px-6 py-4 text-right">Producción BS</th>
                                 <th className="px-6 py-4 text-right text-red-400">Adelantos</th>
                                 <th className="px-6 py-4 text-right text-orange-400">Efectivo</th>
+                                <th className="px-6 py-4 text-right text-rose-300">Deducciones</th>
                                 <th className="px-6 py-4 text-right font-bold text-blue-400">Neto USD</th>
                                 <th className="px-6 py-4 text-right text-green-400">Neto BS</th>
                                 <th className="px-6 py-4 text-center print:hidden">Recibo</th>
@@ -373,9 +439,9 @@ const PayrollSummary = () => {
                         </thead>
                         <tbody className="divide-y divide-slate-800 font-mono">
                             {loading ? (
-                                <tr><td colSpan="9" className="text-center py-10 text-slate-500">Procesando datos de nómina...</td></tr>
+                                <tr><td colSpan="10" className="text-center py-10 text-slate-500">Procesando datos de nómina...</td></tr>
                             ) : summary.length === 0 ? (
-                                <tr><td colSpan="9" className="text-center py-10 text-slate-600 italic">No hay datos para este período.</td></tr>
+                                <tr><td colSpan="10" className="text-center py-10 text-slate-600 italic">No hay datos para este período.</td></tr>
                             ) : (
                                 summary.map((r) => (
                                     <tr key={r.empleado_id} className="hover:bg-slate-800/30 transition-colors">
@@ -387,6 +453,7 @@ const PayrollSummary = () => {
                                         <td className="px-6 py-4 text-right font-mono text-slate-400">{(r.total_produccion_bs || 0).toLocaleString()}</td>
                                         <td className="px-6 py-4 text-right text-red-400 font-bold">{Number(r.total_adelantos).toFixed(2)}</td>
                                         <td className="px-6 py-4 text-right text-orange-400 font-bold">{Number(r.total_efectivo).toFixed(2)}</td>
+                                        <td className="px-6 py-4 text-right text-rose-300 font-bold">{Number(r.total_deducciones ?? 0).toFixed(2)}</td>
                                         <td className="px-6 py-4 text-right font-bold text-blue-400 bg-blue-500/5">{Number(r.neto_usd).toFixed(2)}</td>
                                         <td className="px-6 py-4 text-right text-green-400 font-bold">{(r.neto_bs || 0).toLocaleString()}</td>
                                         <td className="px-6 py-4 text-center print:hidden">
@@ -470,13 +537,37 @@ const PayrollSummary = () => {
                                     <span className="font-bold uppercase text-xs text-[#555]">Total Producción por Destajo</span>
                                     <span className="font-black text-black">${Number(viewingReceipt.total_produccion_usd).toFixed(2)}</span>
                                 </div>
-                                <div className="flex justify-between text-base border-b border-slate-200 py-2">
-                                    <span className="font-bold uppercase text-xs text-[#555]">Deducción: Adelantos</span>
-                                    <span className="font-bold text-[#dc3545]">-${Number(viewingReceipt.total_adelantos).toFixed(2)}</span>
-                                </div>
-                                <div className="flex justify-between text-base border-b border-slate-200 py-2">
-                                    <span className="font-bold uppercase text-xs text-[#555]">Deducción: Efectivo Recibido</span>
-                                    <span className="font-bold text-[#fd7e14]">-${Number(viewingReceipt.total_efectivo).toFixed(2)}</span>
+                                <div className="border-t border-slate-200 pt-4">
+                                    <h4 className="text-xs font-bold uppercase text-[#555] mb-2">Detalle de Deducciones</h4>
+                                    <table className="w-full text-xs text-left text-black">
+                                        <thead className="bg-[#f0f0f0] font-bold uppercase">
+                                            <tr>
+                                                <th className="py-2 px-2 text-black">Fecha</th>
+                                                <th className="py-2 px-2 text-black">Tipo</th>
+                                                <th className="py-2 px-2 text-black">Nota</th>
+                                                <th className="py-2 px-2 text-right text-black">Monto USD</th>
+                                            </tr>
+                                        </thead>
+                                        <tbody className="divide-y divide-[#eee]">
+                                            {viewingDeductions.map(d => (
+                                                <tr key={d.id}>
+                                                    <td className="py-2 px-2">{formatReportDate(d.fecha)}</td>
+                                                    <td className="py-2 px-2 font-bold uppercase">{deductionTypeLabel(d.tipo)}</td>
+                                                    <td className="py-2 px-2">{d.nota || '—'}</td>
+                                                    <td className="py-2 px-2 text-right font-mono">${Number(d.monto_usd).toFixed(2)}</td>
+                                                </tr>
+                                            ))}
+                                            {viewingDeductions.length === 0 && (
+                                                <tr><td colSpan="4" className="py-4 text-center text-[#666] italic">Sin deducciones registradas.</td></tr>
+                                            )}
+                                        </tbody>
+                                        <tfoot>
+                                            <tr className="font-bold">
+                                                <td colSpan="3" className="py-2 px-2 text-right">Total deducciones</td>
+                                                <td className="py-2 px-2 text-right">-${viewingDeductionsTotal.toFixed(2)}</td>
+                                            </tr>
+                                        </tfoot>
+                                    </table>
                                 </div>
                             </div>
 

@@ -108,3 +108,4 @@ Para aplicar cambios al dump en una instalación existente hay que recrear el vo
   docker exec chc-db sh -c 'mysql -uroot -p"$MARIADB_ROOT_PASSWORD" mi_app_astro_db < /tmp/mi_app_astro_db.sql'
   ```
 - Los volúmenes `chc-app_db_data`, `chc-app_caddy_data` y `chc-app_caddy_config` se conservan entre despliegues.
+Cada push a `main` reconstruye y redespliega el stack automaticamente; el sondeo de Portainer revisa el repositorio cada 5 minutos.

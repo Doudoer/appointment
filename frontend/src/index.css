@@ -1,0 +1,418 @@
+@import "tailwindcss";
+
+@theme {
+  --color-neon-blue: var(--theme-primary);
+  --color-neon-purple: var(--theme-secondary);
+  --color-dark-surface: var(--theme-surface);
+  --color-dark-glass: var(--theme-glass);
+
+  --font-inter: "Inter", sans-serif;
+  --font-outfit: "Outfit", sans-serif;
+
+  --animate-fade-in: fadeIn 0.4s ease-out forwards;
+}
+
+:root {
+  /* Default Cyber-Noir */
+  --theme-primary: #00f0ff;
+  --theme-secondary: #b026ff;
+  --theme-surface: #121212;
+  --theme-glass: rgba(18, 18, 18, 0.65);
+  --theme-bg-start: #1a1a24;
+  --theme-bg-end: #0a0a0f;
+}
+
+[data-theme="emerald"] {
+  --theme-primary: #10b981;
+  --theme-secondary: #059669;
+  --theme-surface: #020617;
+  --theme-glass: rgba(2, 6, 23, 0.75);
+  --theme-bg-start: #064e3b;
+  --theme-bg-end: #022c22;
+}
+
+[data-theme="crimson"] {
+  --theme-primary: #f43f5e;
+  --theme-secondary: #e11d48;
+  --theme-surface: #0c0a09;
+  --theme-glass: rgba(12, 10, 9, 0.75);
+  --theme-bg-start: #4c0519;
+  --theme-bg-end: #170208;
+  /* teal contrast */
+}
+
+[data-theme="amber"] {
+  --theme-primary: #f59e0b;
+  --theme-secondary: #d97706;
+  --theme-surface: #1e1b4b;
+  --theme-glass: rgba(30, 27, 75, 0.75);
+  --theme-bg-start: #312e81;
+  --theme-bg-end: #1e1b4b;
+}
+
+/* --- LIGHT THEME (Modo Claro) --- */
+[data-theme="light"] {
+  --theme-primary: #2563eb;
+  --theme-secondary: #7c3aed;
+  --theme-surface: #f8fafc;
+  --theme-glass: rgba(255, 255, 255, 0.75);
+  --theme-bg-start: #e2e8f0;
+  --theme-bg-end: #f1f5f9;
+
+  color: #0f172a;
+}
+
+/* Light Theme Overrides for hardcoded Tailwind classes */
+[data-theme="light"] .text-white {
+  color: #0f172a !important;
+}
+
+[data-theme="light"] .text-gray-200 {
+  color: #1e293b !important;
+}
+
+[data-theme="light"] .text-gray-300 {
+  color: #334155 !important;
+}
+
+[data-theme="light"] .text-gray-400 {
+  color: #475569 !important;
+}
+
+[data-theme="light"] .text-gray-500 {
+  color: #64748b !important;
+}
+
+[data-theme="light"] .border-white\/5 {
+  border-color: rgba(0, 0, 0, 0.05) !important;
+}
+
+[data-theme="light"] .border-white\/10 {
+  border-color: rgba(0, 0, 0, 0.1) !important;
+}
+
+[data-theme="light"] .border-white\/20 {
+  border-color: rgba(0, 0, 0, 0.2) !important;
+}
+
+[data-theme="light"] .bg-white\/5 {
+  background-color: rgba(0, 0, 0, 0.03) !important;
+}
+
+[data-theme="light"] .bg-white\/10 {
+  background-color: rgba(0, 0, 0, 0.06) !important;
+}
+
+[data-theme="light"] .bg-black\/30 {
+  background-color: rgba(255, 255, 255, 0.5) !important;
+}
+
+[data-theme="light"] .bg-black\/60,
+[data-theme="light"] .bg-black\/80,
+[data-theme="light"] .bg-black\/90 {
+  background-color: rgba(255, 255, 255, 0.75) !important;
+}
+
+/* Light Theme Overrides for Slate classes used in Payroll modules */
+[data-theme="light"] .bg-slate-900 {
+  background-color: #ffffff !important;
+}
+
+[data-theme="light"] .bg-slate-900\/50 {
+  background-color: rgba(255, 255, 255, 0.8) !important;
+}
+
+[data-theme="light"] .bg-slate-800 {
+  background-color: #f1f5f9 !important;
+}
+
+[data-theme="light"] .bg-slate-800\/20 {
+  background-color: rgba(241, 245, 249, 0.5) !important;
+}
+
+[data-theme="light"] .bg-slate-800\/30 {
+  background-color: rgba(241, 245, 249, 0.6) !important;
+}
+
+[data-theme="light"] .bg-slate-800\/50 {
+  background-color: rgba(241, 245, 249, 0.8) !important;
+}
+
+[data-theme="light"] .bg-slate-700 {
+  background-color: #e2e8f0 !important;
+}
+
+[data-theme="light"] .border-slate-800 {
+  border-color: #e2e8f0 !important;
+}
+
+[data-theme="light"] .border-slate-700 {
+  border-color: #cbd5e1 !important;
+}
+
+[data-theme="light"] .text-slate-300 {
+  color: #334155 !important;
+}
+
+[data-theme="light"] .text-slate-400 {
+  color: #475569 !important;
+}
+
+[data-theme="light"] .text-slate-500 {
+  color: #64748b !important;
+}
+
+[data-theme="light"] .text-slate-600 {
+  color: #94a3b8 !important;
+}
+
+
+[data-theme="light"] .glass-panel,
+[data-theme="light"] .glass-card {
+  border-color: rgba(0, 0, 0, 0.1) !important;
+  box-shadow: 0 10px 25px rgba(0, 0, 0, 0.05) !important;
+}
+
+[data-theme="light"] .input-premium {
+  background-color: #ffffff !important;
+  border-color: rgba(0, 0, 0, 0.15) !important;
+  color: #0f172a !important;
+}
+
+[data-theme="light"] .input-premium::placeholder {
+  color: #64748b !important;
+}
+
+[data-theme="light"] select.input-premium option {
+  background-color: #ffffff !important;
+  color: #0f172a !important;
+}
+
+[data-theme="light"] .btn-secondary {
+  color: #0f172a !important;
+  border-color: rgba(0, 0, 0, 0.2) !important;
+  background-color: transparent !important;
+}
+
+[data-theme="light"] .btn-secondary:hover {
+  background-color: rgba(0, 0, 0, 0.05) !important;
+}
+
+[data-theme="light"] .hover\:bg-white\/5:hover {
+  background-color: rgba(0, 0, 0, 0.03) !important;
+}
+
+[data-theme="light"] .hover\:bg-white\/10:hover {
+  background-color: rgba(0, 0, 0, 0.06) !important;
+}
+
+
+@keyframes fadeIn {
+  from {
+    opacity: 0;
+    transform: translateY(10px);
+  }
+
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+@layer base {
+  body {
+    @apply font-inter antialiased min-h-screen overflow-x-hidden transition-colors duration-500;
+    background-color: var(--theme-surface);
+    color: #f3f4f6;
+    background: radial-gradient(circle at top left, var(--theme-bg-start), var(--theme-bg-end));
+  }
+
+  /* Custom Scrollbar for premium feel */
+  ::-webkit-scrollbar {
+    width: 8px;
+    height: 8px;
+  }
+
+  ::-webkit-scrollbar-track {
+    background: transparent;
+  }
+
+  ::-webkit-scrollbar-thumb {
+    @apply bg-gray-700/50 hover:bg-neon-blue/50 rounded-full transition-colors;
+  }
+
+  h1,
+  h2,
+  h3,
+  h4,
+  h5,
+  h6 {
+    @apply font-outfit font-semibold tracking-tight;
+  }
+}
+
+@layer components {
+
+  /* Glassmorphism primitives */
+  .glass-panel {
+    background-color: var(--theme-glass);
+    border: 1px solid rgba(255, 255, 255, 0.1);
+    border-radius: 1rem;
+    box-shadow: 0 20px 25px -5px rgba(0, 0, 0, 0.1), 0 10px 10px -5px rgba(0, 0, 0, 0.04);
+  }
+
+  .glass-card {
+    background-color: var(--theme-glass);
+    border: 1px solid rgba(255, 255, 255, 0.1);
+    border-radius: 1rem;
+    box-shadow: 0 20px 25px -5px rgba(0, 0, 0, 0.1);
+    transition: all 0.3s ease;
+  }
+
+  .glass-card:hover {
+    border-color: rgba(0, 240, 255, 0.3);
+    transform: translateY(-4px);
+    box-shadow: 0 0 15px rgba(0, 240, 255, 0.10);
+  }
+
+  /* Inputs and controls */
+  .input-premium {
+    width: 100%;
+    background-color: rgba(255, 255, 255, 0.05);
+    border: 1px solid rgba(255, 255, 255, 0.1);
+    border-radius: 0.75rem;
+    padding: 0.75rem 1rem;
+    color: #fff;
+    transition: all 0.2s ease;
+  }
+
+  .input-premium:focus {
+    outline: none;
+    box-shadow: 0 0 0 2px rgba(0, 240, 255, 0.5);
+    border-color: transparent;
+  }
+
+  /* Specific fix for select options */
+  select.input-premium option {
+    background-color: var(--color-dark-surface);
+    color: #fff;
+  }
+
+  /* Buttons */
+  .btn-primary {
+    position: relative;
+    overflow: hidden;
+    background: linear-gradient(to right, var(--color-neon-blue), #2563eb);
+    color: #fff;
+    font-weight: 500;
+    padding: 0.75rem 1.5rem;
+    border-radius: 0.75rem;
+    box-shadow: 0 0 15px rgba(0, 240, 255, 0.3);
+    transition: all 0.3s ease;
+  }
+
+  .btn-primary:hover {
+    box-shadow: 0 0 25px rgba(0, 240, 255, 0.5);
+    transform: scale(1.02);
+  }
+
+  .btn-primary:active {
+    transform: scale(0.98);
+  }
+
+  .btn-secondary {
+    background-color: rgba(255, 255, 255, 0.1);
+    color: #fff;
+    border: 1px solid rgba(255, 255, 255, 0.1);
+    font-weight: 500;
+    padding: 0.75rem 1.5rem;
+    border-radius: 0.75rem;
+    transition: all 0.3s ease;
+    backdrop-filter: blur(4px);
+  }
+
+  .btn-secondary:hover {
+    background-color: rgba(255, 255, 255, 0.2);
+  }
+
+  .btn-danger {
+    background-color: rgba(244, 63, 94, 0.2);
+    color: #fb7185;
+    border: 1px solid rgba(244, 63, 94, 0.3);
+    font-weight: 500;
+    padding: 0.75rem 1.5rem;
+    border-radius: 0.75rem;
+    transition: all 0.3s ease;
+  }
+
+  .btn-danger:hover {
+    background-color: #f43f5e;
+    color: #fff;
+  }
+}
+
+@media print {
+  body {
+    background: #ffffff !important;
+    color: #000000 !important;
+  }
+
+  .payroll-print-root {
+    color: #000000 !important;
+  }
+
+  .payroll-print-root .text-white,
+  .payroll-print-root .text-slate-300,
+  .payroll-print-root .text-slate-400,
+  .payroll-print-root .text-slate-500,
+  .payroll-print-root .text-slate-600,
+  .payroll-print-root .text-blue-400,
+  .payroll-print-root .text-emerald-400,
+  .payroll-print-root .text-green-400,
+  .payroll-print-root .text-red-400,
+  .payroll-print-root .text-orange-400 {
+    color: #000000 !important;
+  }
+
+  .payroll-print-root .bg-slate-900,
+  .payroll-print-root .bg-slate-900\/50,
+  .payroll-print-root .bg-slate-800,
+  .payroll-print-root .bg-slate-800\/50,
+  .payroll-print-root .bg-slate-800\/30,
+  .payroll-print-root .bg-slate-800\/20,
+  .payroll-print-root .bg-slate-700 {
+    background: transparent !important;
+  }
+
+  .payroll-print-root .border-slate-800,
+  .payroll-print-root .border-slate-700 {
+    border-color: #000000 !important;
+  }
+
+  .payroll-print-root table {
+    border-collapse: collapse;
+  }
+
+  .payroll-print-root th,
+  .payroll-print-root td {
+    border-color: #000000 !important;
+  }
+}
+
+/* --- FOOLPROOF PRINT ISOLATION --- */
+@media print {
+  #root {
+    display: none !important;
+  }
+
+  body {
+    background: white !important;
+    margin: 0 !important;
+    padding: 0 !important;
+  }
+
+  #printable-receipt {
+    margin: 0 !important;
+    padding: 0 !important;
+  }
+}

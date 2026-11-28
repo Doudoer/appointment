@@ -1,0 +1,13 @@
+**/node_modules
+**/dist
+**/dev-dist
+backend/.env
+backend/*.log
+.git
+.gitignore
+.vscode
+.idea
+Inv Vent.rar
+NOMINA 4-10-2025.xlsx
+db nuevas
+README.md

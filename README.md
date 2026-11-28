@@ -99,7 +99,7 @@ Para aplicar cambios al dump en una instalación existente hay que recrear el vo
 - Stack `chc-app` en Portainer creado desde el repositorio Git, usando `docker-compose.prod.yml`; Portainer consulta el repo cada 5 minutos y, al detectar un commit nuevo, reconstruye la imagen en el VPS y redespliega.
 - Flujo de trabajo: cambios locales → `git add` / `git commit` / `git push` → despliegue automático en el VPS (intervalo de 5 min).
 - URL pública: **https://adminchc.site** (y `https://www.adminchc.site`). DNS en Spaceship: `A @` y `A www` → `166.0.112.122`.
-- TLS: Caddy (`chc-caddy`, definido en `Caddyfile`) emite y renueva certificados Let's Encrypt automáticamente; HTTP redirige a HTTPS; HSTS y cabeceras de seguridad activas. Certificados persistidos en el volumen `caddy_data`.
+- TLS: Caddy (`chc-caddy`, con la configuracion embebida en el compose) emite y renueva certificados Let's Encrypt automáticamente; HTTP redirige a HTTPS; HSTS y cabeceras de seguridad activas. Certificados persistidos en el volumen `caddy_data`.
 - El puerto 3000 no se publica al exterior; la app solo es accesible a través de Caddy en 80/443.
 - Variables sensibles (`DB_USER`, `DB_PASSWORD`, `DB_ROOT_PASSWORD`, `JWT_SECRET`) viven en el entorno del stack en Portainer, no en el repositorio.
 - La base de datos no está en el repositorio (contiene datos personales). En volúmenes nuevos, importar el dump una sola vez:

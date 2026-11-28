@@ -483,15 +483,22 @@ router.get('/summary/:periodId', async (req, res) => {
 router.get('/dashboard/stats', async (req, res) => {
     try {
         const [rows] = await db.query(`
-            SELECT 
+            SELECT
                 COALESCE(SUM(total_neto_usd), 0) as total_neto_usd,
-                COALESCE(SUM(total_produccion_usd), 0) as total_produccion_usd,
-                COALESCE(SUM(total_produccion_bs), 0) as total_produccion_bs,
                 COALESCE(SUM(total_adelantos), 0) as total_adelantos,
                 COALESCE(SUM(total_efectivo), 0) as total_efectivo,
                 COALESCE(MAX(tasa_bcv), 0) as tasa_bcv
             FROM v_payroll_resumen
             WHERE periodo_id = (SELECT id FROM payroll_periodos ORDER BY created_at DESC LIMIT 1)
+        `);
+
+        const [productionTotals] = await db.query(`
+            SELECT
+                COALESCE(SUM(CASE WHEN pr.categoria = 'DEDUCCION' THEN 0 ELSE pd.total_usd END), 0) as total_produccion_usd,
+                COALESCE(SUM(CASE WHEN pr.categoria = 'DEDUCCION' THEN -pd.total_usd ELSE 0 END), 0) as total_deducciones_productos
+            FROM payroll_produccion_detalle pd
+            JOIN payroll_productos pr ON pr.id = pd.producto_id
+            WHERE pd.periodo_id = (SELECT id FROM payroll_periodos ORDER BY created_at DESC LIMIT 1)
         `);
 
         const [top5] = await db.query(`
@@ -501,7 +508,14 @@ router.get('/dashboard/stats', async (req, res) => {
             ORDER BY total_neto_usd DESC LIMIT 5
         `);
 
-        res.json({ ok: true, stats: rows[0], top5 });
+        const stats = {
+            ...rows[0],
+            total_produccion_usd: Number(productionTotals[0].total_produccion_usd) || 0,
+            total_produccion_bs: (Number(productionTotals[0].total_produccion_usd) || 0) * (Number(rows[0].tasa_bcv) || 0),
+            total_deducciones_productos: Number(productionTotals[0].total_deducciones_productos) || 0
+        };
+
+        res.json({ ok: true, stats, top5 });
     } catch (err) {
         res.status(500).json({ ok: false, error: err.message });
     }

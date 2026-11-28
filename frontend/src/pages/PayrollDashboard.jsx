@@ -1,5 +1,5 @@
 import React, { useState, useEffect } from 'react';
-import { DollarSign, Wallet, CreditCard, TrendingUp, Users } from 'lucide-react';
+import { DollarSign, Wallet, CreditCard, TrendingUp, Users, ShoppingBag } from 'lucide-react';
 import { apiFetch, authHeaders } from '../lib/api';
 
 const PayrollDashboard = () => {
@@ -8,7 +8,8 @@ const PayrollDashboard = () => {
         total_neto_usd: 0,
         total_produccion_bs: 0,
         total_adelantos: 0,
-        total_efectivo: 0
+        total_efectivo: 0,
+        total_deducciones_productos: 0
     });
     const [topEmployees, setTopEmployees] = useState([]);
     const [loading, setLoading] = useState(true);
@@ -55,7 +56,7 @@ const PayrollDashboard = () => {
                 <p className="text-slate-400 mt-2">Vista general de producción, pagos y deducciones del período más reciente.</p>
             </header>
 
-            <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-6">
+            <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-5 gap-6">
                 <StatCard
                     title="Producción USD"
                     value={`$${Number(stats.total_produccion_usd).toFixed(2)}`}
@@ -80,6 +81,12 @@ const PayrollDashboard = () => {
                     value={`$${Number(stats.total_adelantos).toFixed(2)}`}
                     icon={TrendingUp}
                     color="bg-orange-600"
+                />
+                <StatCard
+                    title="Productos"
+                    value={`$${Number(stats.total_deducciones_productos || 0).toFixed(2)}`}
+                    icon={ShoppingBag}
+                    color="bg-rose-600"
                 />
             </div>
 

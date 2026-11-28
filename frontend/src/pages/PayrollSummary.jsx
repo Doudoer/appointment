@@ -155,12 +155,15 @@ const PayrollSummary = () => {
 
         let detailRowsHtml = '';
         let detailTotalUsd = 0;
+        let groupIndex = 0;
         for (const r of summary) {
             const movimientos = r.deducciones || [];
             if (movimientos.length === 0) continue;
 
             const subtotal = movimientos.reduce((sum, d) => sum + (Number(d.monto_usd) || 0), 0);
             detailTotalUsd += subtotal;
+            const groupClass = groupIndex % 2 === 0 ? 'group-a' : 'group-b';
+            groupIndex++;
 
             movimientos.forEach((d, index) => {
                 const montoUsd = Number(d.monto_usd) || 0;
@@ -172,14 +175,14 @@ const PayrollSummary = () => {
                     <td class="right">${format(montoUsd * tasa)}</td>
                 `;
                 if (index === 0) {
-                    detailRowsHtml += `<tr><td class="employee-cell" rowspan="${movimientos.length + 1}">${escapeHtml(r.empleado_nombre)}</td>${cells}</tr>`;
+                    detailRowsHtml += `<tr class="${groupClass} group-start"><td class="employee-cell" rowspan="${movimientos.length + 1}">${escapeHtml(r.empleado_nombre)}</td>${cells}</tr>`;
                 } else {
-                    detailRowsHtml += `<tr>${cells}</tr>`;
+                    detailRowsHtml += `<tr class="${groupClass}">${cells}</tr>`;
                 }
             });
 
             detailRowsHtml += `
-                <tr class="subtotal">
+                <tr class="subtotal ${groupClass}">
                     <td class="right" colspan="4">Subtotal ${escapeHtml(r.empleado_nombre)}</td>
                     <td class="right">${format(subtotal)}</td>
                     <td class="right">${format(subtotal * tasa)}</td>
@@ -199,7 +202,7 @@ const PayrollSummary = () => {
                 <style>
                     @page { size: A4 landscape; margin: 8mm; }
                     * { box-sizing: border-box; }
-                    body { font-family: Arial, sans-serif; margin: 0; color: #000; }
+                    body { font-family: Arial, sans-serif; margin: 0; color: #000; -webkit-print-color-adjust: exact; print-color-adjust: exact; }
                     h1 { font-size: 20px; margin: 0 0 4px; text-transform: uppercase; }
                     h2 { font-size: 14px; margin: 0 0 6px; text-transform: uppercase; }
                     .meta { font-size: 11px; font-weight: bold; text-transform: uppercase; }
@@ -214,7 +217,12 @@ const PayrollSummary = () => {
                     .bold { font-weight: 700; }
                     .note { word-break: break-word; }
                     .employee-cell { font-weight: 700; vertical-align: top; }
-                    .subtotal td { font-weight: 700; background: #f7f7f7; }
+                    .group-a td { background: #ffffff; }
+                    .group-b td { background: #f1f6fb; }
+                    .subtotal td { font-weight: 700; }
+                    .subtotal.group-a td { background: #e9f0f7; }
+                    .subtotal.group-b td { background: #e4eef8; }
+                    .group-start td { border-top: 2px solid #555; }
                     .deductions-section { margin-top: 18px; break-before: page; page-break-before: always; }
                     .empty { text-align: center; font-style: italic; }
                     tfoot td { font-weight: 700; }

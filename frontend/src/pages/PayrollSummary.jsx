@@ -183,7 +183,7 @@ const PayrollSummary = () => {
 
             detailRowsHtml += `
                 <tr class="subtotal ${groupClass}">
-                    <td class="right" colspan="4">Subtotal ${escapeHtml(r.empleado_nombre)}</td>
+                    <td class="right" colspan="3">Subtotal ${escapeHtml(r.empleado_nombre)}</td>
                     <td class="right">${format(subtotal)}</td>
                     <td class="right">${format(subtotal * tasa)}</td>
                 </tr>
